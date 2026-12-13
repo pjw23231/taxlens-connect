@@ -26,7 +26,7 @@ def exchange():
 camera = st.components.v2.component(
     "taxlens_mobile",
     html=read("camera.html").replace("__GUIDE_PANEL__", read("guide_panel.html")),
-    css=read("camera.css") + "\n" + read("guide.css"),
-    js="\n".join(read(name) for name in ("peer.js", "guide_core.js", "guide_ui.js", "camera.js")),
+    css="\n".join(read(name) for name in ("camera.css","guide.css","pieces.css")),
+    js="\n".join(read(name) for name in ("peer.js", "guide_core.js", "guide_ui.js", "pieces.js", "camera.js")),
 )
 camera(key="connector", data=st.session_state.get("reply", {}), on_exchange_change=exchange)

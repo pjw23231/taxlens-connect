@@ -43,7 +43,11 @@ function install(scope,root){
    }
   }};
  }
+ const cuts=globalThis.TaxLensPieces.create(scope,'sendPhoto');
+ let pending=null;
+ cuts.setClear(()=>{clear();controls();status('선택한 사진을 지웠어요.')});
  function clear(){
+  cuts.reset();
   if(url)URL.revokeObjectURL(url);
   url='';file=null;$('attest').checked=false;guide?.reset();
  }
@@ -51,10 +55,11 @@ function install(scope,root){
   const active=guide?.active();
   for(const name of ['camera','album','attest'])$(name).disabled=busy||loading||active;
   $('sendPhoto').disabled=!file||busy||loading||!ready||active;
-  guide?.disable(busy||loading);
+  guide?.disable(busy||loading);cuts.controls(busy||loading,active);
  }
  function stop(reason){
   ++token;stopPoll();clearTimeout(timeout);room='';sealed='';handled=false;
+  if(pending){pending.reject(Error('closed'));pending=null}
   ready=false;busy=false;loading=false;clear();controls();
   if(pc){pc.onconnectionstatechange=null;pc.close();pc=null}
   if(ch){ch.onclose=null;ch.close();ch=null}
@@ -62,7 +67,7 @@ function install(scope,root){
   $('photo').hidden=true;$('intro').hidden=false;$('join').disabled=false;$('code').disabled=false;
   status(reason||'PC와의 연결을 종료했어요.',!!reason);
  }
- async function select(f){
+ async function select(f,shot=false,group=[f]){
   if(!f||!ready||busy||loading)return;
   const t=token;
   loading=true;clear();controls();
@@ -71,19 +76,8 @@ function install(scope,root){
    const report=await guide.photo(url);
    if(t!==token)return;
    if(!report){clear();status('다른 JPG 또는 PNG 사진을 골라 주세요.',true);return}
-   file=f;status('사진을 확인하고 전송 버튼을 눌러 주세요.');
+   file=f;cuts.load(group);status(group.length>1?'선택한 사진을 확인하고 전송하세요.':'사진 속 영수증이 두 장이면 배치를 선택하세요.');
   }finally{if(t===token){loading=false;controls()}}
- }
- async function jpeg(){
-  const img=$('preview'),scale=Math.min(1,4096/Math.max(img.naturalWidth,img.naturalHeight));
-  const canvas=document.createElement('canvas');
-  canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));
-  canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
-  const ctx=canvas.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);
-  ctx.drawImage(img,0,0,canvas.width,canvas.height);
-  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.96));
-  if(!blob||blob.size>peer.MAX)throw Error('size');
-  return new Uint8Array(await blob.arrayBuffer());
  }
  const names={ready:'우선 입력',review:'확인 필요',skip:'임시 제외',retry:'재촬영',separate:'별도 확인',duplicate:'이미 받은 사진'};
  function onChannel(channel,t){
@@ -104,18 +98,17 @@ function install(scope,root){
      stopPoll();clearTimeout(timeout);ready=true;
      $('intro').hidden=true;$('photo').hidden=false;$('code').value='';
      $('badge').textContent='PC 연결됨';$('badge').dataset.connected='yes';
-     ch.send('ready');controls();status('연결됐어요. 촬영하거나 앨범에서 한 장을 고르세요.');return;
+     ch.send('ready');controls();status('연결됐어요. 촬영하거나 앨범에서 사진을 고르세요.');return;
     }
     if(typeof e.data!=='string'||e.data.length>2048)throw Error('header');
     const h=JSON.parse(e.data);
     if(!ready&&h.type==='guide'){model=peer.buffer(h,200000);return}
-    if(!ready||!busy)throw Error('state');
-    clearTimeout(timeout);busy=false;
-    if(h.type==='error'){controls();status('PC에서 처리하지 못했어요. 작업대 상태와 사진을 확인한 뒤 다시 보내세요.',true);return}
-    if(h.type!=='result'||!Array.isArray(h.states))throw Error('result');
-    const line=h.states.map(s=>names[s]||'PC 확인').join(' · ');
-    const entry=document.createElement('li');entry.textContent=(++count)+'번째 사진 · '+line;
-    $('history').prepend(entry);$('past').hidden=false;clear();controls();status(line+' · PC 작업대에서 확인하세요.');
+    if(!ready||!busy||!pending)throw Error('state');
+    clearTimeout(timeout);
+    const ack=pending;pending=null;
+    if(h.type==='error'){ack.reject(Error('reader'));return}
+    if(h.type!=='result'||!Array.isArray(h.states)){ack.reject(Error('reply'));return}
+    ack.resolve(h.states);
    }catch{stop('연결 상태를 확인하고 새 코드로 다시 시도해 주세요.')}
   };
  }
@@ -147,18 +140,42 @@ function install(scope,root){
   }catch{if(t===token)stop('브라우저에서 연결을 시작하지 못했어요.')}
  };
  $('leave').onclick=()=>stop();
- for(const name of ['camera','album'])$(name).onchange=e=>{const f=e.target.files[0];e.target.value='';select(f)};
+ for(const name of ['camera','album'])$(name).onchange=e=>{
+  const group=Array.from(e.target.files);e.target.value='';select(group[0],false,group);
+ };
  $('sendPhoto').onclick=async()=>{
   if(!file||!ready||busy||loading||guide?.active())return;
-  const t=token;busy=true;controls();status('사진을 PC로 직접 보내고 있어요.');
+  const tasks=cuts.plans();
+  if(!tasks.length)return;
+  const t=token,checked=$('attest').checked;
+  const notes=[];
+  busy=true;controls();
   try{
-   const bytes=await jpeg();
-   if(t!==token)return;
-   await peer.write(ch,bytes,{type:'photo',checked:$('attest').checked});
-   if(t!==token)return;
-   status('PC에서 판독 중이에요. 첫 장은 시간이 더 걸려요.');
-   timeout=setTimeout(()=>{if(t===token&&busy)stop('판독 결과를 받지 못했어요. PC 목록을 먼저 확인하세요.')},150000);
-  }catch{if(t===token)stop('전송을 완료하지 못했어요. PC의 수신 내역을 확인하세요.')}
+   for(const [i,task] of tasks.entries()){
+    const prefix=task.name+' ('+(i+1)+'/'+tasks.length+')';
+    status(prefix+' · PC로 직접 보내고 있어요.');
+    const bytes=await cuts.bytes(task,peer.MAX);
+    if(t!==token)return;
+    const states=await new Promise((resolve,reject)=>{
+     pending={resolve,reject};
+     timeout=setTimeout(()=>{if(t===token&&pending)stop('판독 결과를 받지 못했어요. PC 목록부터 확인해 주세요.')},150000);
+     peer.write(ch,bytes,{type:'photo',checked}).then(()=>{
+      if(t===token&&pending?.resolve===resolve)status(prefix+' · PC에서 판독 중이에요.');
+     }).catch(()=>{if(t===token)stop('전송이 끊겼어요. 이미 처리된 쪽은 PC에서 확인하세요.')});
+    });
+    if(t!==token)return;
+    cuts.acknowledge(task,states);
+    const n=states.filter(s=>['review','ready','skip'].includes(s)).length;
+    const line=task.name+' · '+(n?n+'건 · ':'')+states.map(s=>names[s]||'PC 확인').join(' / ');
+    const entry=document.createElement('li');entry.textContent=(++count)+'. '+line;
+    $('history').prepend(entry);$('past').hidden=false;notes.push(line);
+   }
+   if(cuts.finished()||(!cuts.divided()&&!cuts.many()&&notes[0].includes('재촬영')))clear();
+   else $('attest').checked=false;
+   status(notes.join('  /  ')+' · PC 작업대에서 확인하세요.');
+  }catch{
+   if(t===token)status('처리하지 못한 사진이 있어요. 이번 전송 내역을 확인하고 남은 쪽만 다시 보내세요.',true);
+  }finally{if(t===token){busy=false;controls()}}
  };
  const fragment=location.hash.slice(1);
  if(peer.valid(fragment)){$('code').value=fragment;status('QR을 읽었어요. 내 PC의 코드인지 확인하고 연결하세요.')}
