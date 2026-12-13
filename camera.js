@@ -172,7 +172,7 @@ function install(scope,root){
    const boxes=await transmit(bytes,{type:'locate'},t,'PC가 YOLO로 영수증을 찾고 있어요.');
    if(t!==token)return;
    const n=cuts.detected(boxes);
-   status(n?'후보 '+n+'개를 찾았어요. 번호와 실제 영수증을 대조한 뒤 선택한 장을 보내세요.':'영수증을 못 찾았어요. 직접 영역을 그리거나 다시 촬영하세요.');
+   status(n===1?'후보 한 개를 찾았어요. 실제로 여러 장이면 ‘눌러서 나누기’를 선택하세요.':n?'후보 '+n+'개를 찾았어요. 번호와 실제 영수증을 대조한 뒤 선택한 장을 보내세요.':'후보가 없어요. ‘한 장씩 눌러서 나누기’로 구분하거나 직접 영역을 그리세요.');
   }catch{
    if(t===token)status('위치를 찾을 수 없어요. 다시 시도하거나 사진에서 직접 영역을 지정하세요.',true);
   }finally{if(t===token){busy=false;controls()}}

@@ -37,5 +37,13 @@
 #areaTools .areaActions button{flex:auto}
 #guide #areaTools button{padding:6px 7px;font-size:13px}
 #guide #areaTools #toggleAreas{padding:4px 5px;background:transparent;color:#006457;border:0;text-decoration:underline}
+#guide #areaTools #startCentres{display:block;width:100%;margin-bottom:8px;background:white;border:1px solid #007364;color:#006055;font-size:14px;padding:10px 4px}
+#centreTools{font-size:14px;line-height:1.5}
+#centreCount{display:block;margin:7px 0 3px;color:#00645e}
+#centreTools .areaActions{display:flex;gap:6px;margin:9px 0 4px}
+#guide #centreTools button{padding:10px 9px;font-size:14px}
+#guide #centreTools #applyCentres{flex:auto;color:white;background:#006c60}
+#areaLayer .centreTile{position:absolute;pointer-events:none;box-sizing:border-box;border:2px solid #ffd373;background:#ffdb6312;box-shadow:inset 0 0 0 1px #233441}
+#areaLayer .centreDot{position:absolute;transform:translate(-50%,-50%);min-width:25px;line-height:25px;text-align:center;pointer-events:none;background:#004941;color:white;border:2px solid white;border-radius:50%;box-shadow:0 1px 6px #132e44a1}
 @media(max-width:370px){#guide #cuts #cutModes button{font-size:13px}#cuts{padding:9px}}
 @media(max-width:320px){#cutModes{grid-template-columns:repeat(2,1fr)}}
