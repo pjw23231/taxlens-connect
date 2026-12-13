@@ -9,6 +9,8 @@
 #cutSide{width:auto;color:#143347;background:white;padding:8px;border:1px solid #b3cdd0;border-radius:8px;font:inherit;margin:0 0 0 10px}
 #cuts label,#cutInfo{font-size:13px;line-height:1.45}
 #cutInfo{margin-top:8px;color:#476274}
+#guide #locatePanel #findPapers{font-size:16px;background:#006c60;color:white;border:1px solid #006c60;padding:11px 10px;width:100%;margin:9px 0 6px}
+#locateHint{font-size:13px;line-height:1.5;color:#345566;padding-bottom:9px;border-bottom:1px solid #c8dcdd}
 #cutAlbum{display:flex;gap:7px;margin:7px 0;overflow-x:auto;max-width:100%}
 #cutAlbum img{margin:0;flex:0 0 52px;object-fit:contain;background:#dce6e7;width:52px;height:62px;border-radius:5px}
 #guide[data-divided=true] :is(#guideBox,#guideArea,#guideReport,#guideLens),#guide[data-many=true] :is(#guideReport,#guideLens,#guideMedia){display:none!important}

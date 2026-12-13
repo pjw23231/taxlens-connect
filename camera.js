@@ -76,7 +76,7 @@ function install(scope,root){
    const report=await guide.photo(url);
    if(t!==token)return;
    if(!report){clear();status('다른 JPG 또는 PNG 사진을 골라 주세요.',true);return}
-   file=f;cuts.load(group);status(group.length>1?'선택한 사진을 확인하고 전송하세요.':cuts.divided()?'사진 위의 번호와 실제 영수증 수가 맞는지 확인하세요.':'한 사진에 여러 장이면 ‘여러 장’을 눌러 주세요.');
+   file=f;cuts.load(group);status(group.length>1?'선택한 사진을 확인하고 전송하세요.':cuts.waiting()?'‘영수증 찾기’를 누른 뒤 표시된 위치를 확인하세요.':'이전 PC 버전이에요. 자동 탐지는 새 작업대에서 이용하세요.');
   }finally{if(t===token){loading=false;controls()}}
  }
  const names={ready:'우선 입력',review:'확인 필요',skip:'임시 제외',retry:'재촬영',separate:'별도 확인',duplicate:'이미 받은 사진'};
@@ -102,11 +102,18 @@ function install(scope,root){
     }
     if(typeof e.data!=='string'||e.data.length>2048)throw Error('header');
     const h=JSON.parse(e.data);
-    if(!ready&&h.type==='guide'){model=peer.buffer(h,200000);return}
+    if(!ready&&h.type==='guide'){
+     cuts.setLocator(h.locate===1?findPapers:null);
+     model=peer.buffer(h,200000);return;
+    }
     if(!ready||!busy||!pending)throw Error('state');
     clearTimeout(timeout);
     const ack=pending;pending=null;
     if(h.type==='error'){ack.reject(Error('reader'));return}
+    if(ack.finding){
+     if(h.type!=='locations'||!Array.isArray(h.boxes)){ack.reject(Error('locations'));return}
+     ack.resolve(h.boxes);return;
+    }
     if(h.type!=='result'||!Array.isArray(h.states)){ack.reject(Error('reply'));return}
     ack.resolve(h.states);
    }catch{stop('연결 상태를 확인하고 새 코드로 다시 시도해 주세요.')}
@@ -143,6 +150,33 @@ function install(scope,root){
  for(const name of ['camera','album'])$(name).onchange=e=>{
   const group=Array.from(e.target.files);e.target.value='';select(group[0],false,group);
  };
+ function transmit(bytes,tag,t,afterWrite){
+  return new Promise((resolve,reject)=>{
+   const finding=tag.type==='locate';
+   pending={resolve,reject,finding};
+   timeout=setTimeout(()=>{
+    if(t===token&&pending)stop(finding?'탐지 응답이 없어요. PC 연결을 확인하세요.':'판독 결과를 받지 못했어요. PC 목록부터 확인해 주세요.');
+   },finding?60000:150000);
+   peer.write(ch,bytes,tag).then(()=>{
+    if(t===token&&pending?.resolve===resolve)status(afterWrite);
+   }).catch(()=>{if(t===token)stop('전송이 끊겼어요. 이미 처리된 쪽은 PC에서 확인하세요.')});
+  });
+ }
+ async function findPapers(){
+  if(!file||!ready||busy||loading||guide?.active()||cuts.many())return;
+  const t=token;
+  busy=true;controls();status('PC로 사진 축소본을 보내고 있어요.');
+  try{
+   const bytes=await cuts.thumbnail();
+   if(t!==token)return;
+   const boxes=await transmit(bytes,{type:'locate'},t,'PC가 YOLO로 영수증을 찾고 있어요.');
+   if(t!==token)return;
+   const n=cuts.detected(boxes);
+   status(n?'후보 '+n+'개를 찾았어요. 번호와 실제 영수증을 대조한 뒤 선택한 장을 보내세요.':'영수증을 못 찾았어요. 직접 영역을 그리거나 다시 촬영하세요.');
+  }catch{
+   if(t===token)status('위치를 찾을 수 없어요. 다시 시도하거나 사진에서 직접 영역을 지정하세요.',true);
+  }finally{if(t===token){busy=false;controls()}}
+ }
  $('sendPhoto').onclick=async()=>{
   if(!file||!ready||busy||loading||guide?.active())return;
   const tasks=cuts.plans();
@@ -156,13 +190,7 @@ function install(scope,root){
     status(prefix+' · PC로 직접 보내고 있어요.');
     const bytes=await cuts.bytes(task,peer.MAX);
     if(t!==token)return;
-    const states=await new Promise((resolve,reject)=>{
-     pending={resolve,reject};
-     timeout=setTimeout(()=>{if(t===token&&pending)stop('판독 결과를 받지 못했어요. PC 목록부터 확인해 주세요.')},150000);
-     peer.write(ch,bytes,{type:'photo',checked}).then(()=>{
-      if(t===token&&pending?.resolve===resolve)status(prefix+' · PC에서 판독 중이에요.');
-     }).catch(()=>{if(t===token)stop('전송이 끊겼어요. 이미 처리된 쪽은 PC에서 확인하세요.')});
-    });
+    const states=await transmit(bytes,{type:'photo',checked,region:!!task.region},t,prefix+' · PC에서 판독 중이에요.');
     if(t!==token)return;
     cuts.acknowledge(task,states);
     const n=states.filter(s=>['review','ready','skip'].includes(s)).length;

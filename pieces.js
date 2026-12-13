@@ -91,6 +91,9 @@ function paperBoxes(gray,w,h){
   }
   result.push(...row.sort((a,b)=>a[0]-b[0]));
  }
+ return margins(result,w,h);
+}
+function margins(result,w,h){
  return result.map(([x,y,bw,bh])=>{
   // Shadows can hide a corner. Keep a margin up to the midpoint of the next sheet.
   const px=Math.max(2,Math.round(.13*bw)),py=Math.max(2,Math.round(.12*bh));
@@ -136,12 +139,24 @@ function autoSelect(boxes,w,h){
  return sizes.length>=2&&Math.min(...sizes)>=.25*Math.max(...sizes)&&sizes.reduce((s,n)=>s+n,0)>=.3*w*h;
 }
 
-async function crop(img,box,limit){
- const [x,y,w,h]=box,scale=Math.min(1,4096/Math.max(w,h)),c=document.createElement('canvas');
+function locatedBoxes(rows,w,h){
+ if(!Array.isArray(rows)||rows.length>40)throw Error('locations');
+ const boxes=rows.map(row=>{
+  if(!Array.isArray(row)||row.length!==4||row.some(n=>!Number.isInteger(n)||n<0||n>10000))throw Error('location');
+  const [l,t,r,b]=row;
+  if(l>=r||t>=b)throw Error('order');
+  const box=rectangle(w,h,[l/10000,t/10000],[r/10000,b/10000]);
+  if(!box[2]||!box[3])throw Error('empty');
+  return box;
+ });
+ return margins(boxes,w,h);
+}
+async function crop(img,box,limit,maxSide=4096,quality=.96){
+ const [x,y,w,h]=box,scale=Math.min(1,maxSide/Math.max(w,h)),c=document.createElement('canvas');
  c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale));
  const ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height);
  ctx.drawImage(img,x,y,w,h,0,0,c.width,c.height);
- const blob=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.96));
+ const blob=await new Promise(ok=>c.toBlob(ok,'image/jpeg',quality));
  c.width=c.height=1;
  if(!blob||blob.size>limit)throw Error('사진 크기를 줄여 주세요.');
  return new Uint8Array(await blob.arrayBuffer());
@@ -151,11 +166,14 @@ function create(scope,sendId){
  const guide=$('guide'),img=$('preview'),stage=$('guideMedia'),button=$(sendId);
  const panel=document.createElement('div');panel.id='cuts';panel.hidden=true;
  panel.innerHTML='<div class="cutTop"><b id="cutTitle">한 사진에 몇 장이 있나요?</b><button type="button" id="clearCut">사진 지우기</button></div>'+
- '<div id="cutAlbum" hidden></div><div id="cutSingle"><div id="cutModes" role="group" aria-label="영수증 배치">'+
+ '<div id="cutAlbum" hidden></div><div id="cutSingle">'+
+ '<div id="locatePanel" hidden><button type="button" id="findPapers">영수증 찾기</button>'+
+ '<div id="locateHint">사진 전체의 축소본을 연결된 PC로 보내 YOLO로 위치만 찾아요. 이 단계에서는 저장하지 않아요.</div></div>'+
+ '<div id="cutModes" role="group" aria-label="영수증 배치">'+
  '<button type="button" data-cut="whole">원본</button><button type="button" data-cut="lr">좌우 2장</button><button type="button" data-cut="tb">위아래 2장</button><button type="button" data-cut="areas">여러 장</button></div>'+
  '<div id="areaTools" hidden><div class="cutTop"><b id="areaCount"></b><button type="button" id="toggleAreas">모두 선택</button></div>'+
  '<div id="areaHelp">번호를 누르면 선택하거나 뺄 수 있어요. 빠진 영수증은 사진 위에서 대각선으로 그려 추가하세요.</div>'+
- '<div class="areaActions"><button type="button" id="resetAreas">다시 찾기</button><button type="button" id="drawAreas">처음부터 그리기</button></div></div>'+
+ '<div class="areaActions"><button type="button" id="resetAreas">처음 위치로</button><button type="button" id="drawAreas">처음부터 그리기</button></div></div>'+
  '<div id="cutAdjust" hidden><label for="cutPoint" id="cutLabel"></label><input type="range" min="10" max="90" value="50" step="1" id="cutPoint">'+
  '<label for="cutSide">보낼 범위</label><select id="cutSide"><option value="both">두 장 모두</option><option value="first">왼쪽만</option><option value="last">오른쪽만</option></select></div></div>'+
  '<div id="cutInfo" role="status"></div>';
@@ -167,14 +185,14 @@ function create(scope,sendId){
  $('album').multiple=true;
  const modes=Array.from(panel.querySelectorAll('[data-cut]'));
  let mode='whole',files=[],locked=false,active=false,urls=[],completed=new Set(),onClear;
- let suggestions=[],areas=[],serial=0,drag=null,warning='';
+ let suggestions=[],areas=[],serial=0,drag=null,warning='',onLocate=null,found=null;
  const done=()=>completed.size>0;
  const which=()=>$('cutSide').value;
  const processed=a=>completed.has(a.key);
  const sentArea=()=>areas.some(processed);
  function appendArea(box,selected=true){
   const id=++serial;
-  areas.push({box,key:'area'+id,name:'영역 '+id,id,selected});
+  areas.push({box,key:'area'+id,name:'영역 '+id,id,selected,region:!!onLocate});
  }
  function startAreas(boxes){
   areas=areas.filter(processed);
@@ -184,7 +202,7 @@ function create(scope,sendId){
   }
  }
  function plans(){
-  if(!files.length||!img.naturalWidth)return [];
+  if(!files.length||!img.naturalWidth||mode==='find')return [];
   if(files.length>1)return files.map((f,i)=>({key:'photo'+i,name:'사진 '+(i+1),file:f})).filter(a=>!completed.has(a.key));
   if(mode==='areas')return areas.filter(a=>a.selected&&!processed(a));
   if(mode!=='whole'&&completed.has('whole')&&which()==='both')return [];
@@ -214,17 +232,21 @@ function create(scope,sendId){
   }
  }
  function paint(){
-  const album=files.length>1,divided=mode!=='whole'&&!album,lr=mode==='lr',multi=mode==='areas';
+  const album=files.length>1,waiting=mode==='find',divided=mode!=='whole'&&!album,lr=mode==='lr',multi=mode==='areas';
   panel.hidden=!files.length||active;
   guide.dataset.divided=String(divided&&!active);
   guide.dataset.many=String(album&&!active);
-  line.hidden=!divided||multi||active;
+  line.hidden=!divided||multi||waiting||active;
   layer.hidden=!multi||active;
   $('areaTools').hidden=!multi;
   if(active||locked||!multi){drag=null;draft.hidden=true}
   $('cutSingle').hidden=album;$('cutAlbum').hidden=!album;
-  $('cutTitle').textContent=album?'사진 '+files.length+'개 선택':'사진 속 영수증 배치';
-  $('cutAdjust').hidden=!divided||multi;
+  $('cutTitle').textContent=album?'사진 '+files.length+'개 선택':waiting?'1단계 · 영수증 위치 찾기':
+   found!==null&&multi?'YOLO · 후보 '+found+'개':'사진 속 영수증 배치';
+  $('locatePanel').hidden=!onLocate||album||found!==null||sentArea()||completed.has('first')||completed.has('last');
+  $('findPapers').disabled=locked||active||!files.length;
+  $('cutAdjust').hidden=!divided||multi||waiting;
+  button.hidden=waiting;
   const n=plans().length;
   for(const b of modes){
    b.disabled=locked||((completed.has('first')||completed.has('last')||sentArea())&&mode!==b.dataset.cut);
@@ -233,7 +255,7 @@ function create(scope,sendId){
   $('cutPoint').disabled=locked;
   $('cutSide').disabled=locked;$('clearCut').disabled=locked;
   if(multi)showAreas(n);
-  else if(divided){
+  else if(divided&&!waiting){
    const p=$('cutPoint').value;
    line.dataset.direction=mode;line.style.setProperty('--pos',p+'%');
    $('cutA').textContent=lr?'왼쪽':'위쪽';$('cutB').textContent=lr?'오른쪽':'아래쪽';
@@ -247,9 +269,11 @@ function create(scope,sendId){
    divided?'구분선 양쪽에 영수증을 한 장씩 맞추세요. 겹친 부분은 따로 촬영해 주세요.':'한 사진에 여러 장이면 ‘여러 장’에서 영역을 확인하세요.';
   if(multi&&areas.length&&areas.every(processed))button.textContent='선택한 영역 처리 완료';
   if(multi)$('cutInfo').textContent=warning||(completed.has('whole')?'원본을 이미 보냈어요. 빠진 영수증만 선택하세요.':
+   found===0&&!areas.length?'영수증을 못 찾았어요. 사진 위에 영역을 직접 그리거나 다시 찍어 주세요.':
    !areas.length?'네 모서리와 금액이 모두 들어가도록 한 장씩 그려 주세요.':
    sentArea()?'체크된 영역은 처리됐어요. 누락된 장이 있으면 영역을 그려 추가하세요.':
    '초록색 테두리 한 칸에 영수증 한 장씩 담겼는지 확인하세요.');
+  if(waiting)$('cutInfo').textContent='세금계산서는 ‘원본’을 선택하세요. 직접 나누려면 배치를 고르세요.';
   if(!n)button.disabled=true;
  }
  function changed(note){
@@ -311,10 +335,19 @@ function create(scope,sendId){
  };
  $('cutSide').onchange=changed;$('cutPoint').oninput=changed;
  $('clearCut').onclick=()=>{if(!locked)onClear?.()};
+ $('findPapers').onclick=()=>{if(!locked&&!active&&files.length===1&&!$('locatePanel').hidden)onLocate?.()};
+ function detected(rows){
+  if(!onLocate||files.length!==1||sentArea()||completed.has('first')||completed.has('last'))throw Error('photo');
+  suggestions=locatedBoxes(rows,img.naturalWidth,img.naturalHeight);
+  startAreas(suggestions);
+  found=areas.length;mode='areas';
+  changed();
+  return found;
+ }
  function reset(){
   for(const u of urls)URL.revokeObjectURL(u);
   urls=[];$('cutAlbum').replaceChildren();layer.replaceChildren();
-  suggestions=[];areas=[];serial=0;warning='';drag=null;draft.hidden=true;
+  suggestions=[];areas=[];serial=0;warning='';drag=null;draft.hidden=true;found=null;
   completed.clear();mode='whole';files=[];$('cutSide').value='both';paint();
  }
  function load(items){
@@ -324,6 +357,8 @@ function create(scope,sendId){
     const u=URL.createObjectURL(f),pic=document.createElement('img');
     urls.push(u);pic.alt='선택한 사진 '+(i+1);pic.loading='lazy';pic.src=u;$('cutAlbum').append(pic);
    }
+  }else if(files.length===1&&onLocate){
+   mode='find';
   }else if(files.length===1){
    const candidate=proposals(img);
    suggestions=candidate.filter((box,i)=>!candidate.some((b,j)=>j!==i&&sameArea(b,box)&&
@@ -352,8 +387,10 @@ function create(scope,sendId){
   paint();
  }
  return {reset,load,plans,bytes,acknowledge,setClear(fn){onClear=fn},
+  setLocator(fn){onLocate=fn},detected,waiting:()=>mode==='find',
+  thumbnail:()=>crop(img,[0,0,img.naturalWidth,img.naturalHeight],2*1024*1024,1280,.90),
   controls(busy,video){locked=!!busy;active=!!video;paint()},
   many:()=>files.length>1,divided:()=>mode!=='whole',finished:()=>completed.size===files.length&&files.length>1||completed.has('first')&&completed.has('last')};
 }
-root.TaxLensPieces={segments,gap,create,paperBoxes,rectangle,autoSelect};
+root.TaxLensPieces={segments,gap,create,paperBoxes,rectangle,autoSelect,locatedBoxes};
 })(globalThis);
