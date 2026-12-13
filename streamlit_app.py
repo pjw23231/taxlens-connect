@@ -25,8 +25,8 @@ def exchange():
 # the paired desktop over the data channel. There is no upload widget or endpoint.
 camera = st.components.v2.component(
     "taxlens_mobile",
-    html=read("camera.html").replace("__GUIDE_PANEL__", read("guide_panel.html")),
-    css="\n".join(read(name) for name in ("camera.css","guide.css","pieces.css")),
-    js="\n".join(read(name) for name in ("peer.js", "guide_core.js", "guide_ui.js", "pieces.js", "camera.js")),
+    html=read("camera.html").replace("__GUIDE_PANEL__", read("guide_panel.html")).replace("__LIVE_PANEL__", read("live_panel.html")),
+    css="\n".join(read(name) for name in ("camera.css","guide.css","pieces.css","live.css")),
+    js="\n".join(read(name) for name in ("peer.js", "guide_core.js", "guide_ui.js", "pieces.js", "live.js", "camera.js")),
 )
 camera(key="connector", data=st.session_state.get("reply", {}), on_exchange_change=exchange)

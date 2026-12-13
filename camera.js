@@ -44,7 +44,7 @@ function install(scope,root){
   }};
  }
  const cuts=globalThis.TaxLensPieces.create(scope,'sendPhoto');
- let pending=null;
+ let pending=null,live=null,canScan=false;
  cuts.setClear(()=>{clear();controls();status('선택한 사진을 지웠어요.')});
  function clear(){
   cuts.reset();
@@ -52,15 +52,17 @@ function install(scope,root){
   url='';file=null;$('attest').checked=false;guide?.reset();
  }
  function controls(){
-  const active=guide?.active();
+  const scanning=!!live?.busy(),active=guide?.active()||scanning;
+  $('photosOnly').hidden=scanning;
+  live?.disable(!ready||busy||loading||!!guide?.active()||!!file);
   for(const name of ['camera','album','attest'])$(name).disabled=busy||loading||active;
   $('sendPhoto').disabled=!file||busy||loading||!ready||active;
-  guide?.disable(busy||loading);cuts.controls(busy||loading,active);
+  guide?.disable(busy||loading||scanning);cuts.controls(busy||loading,active);
  }
  function stop(reason){
   ++token;stopPoll();clearTimeout(timeout);room='';sealed='';handled=false;
   if(pending){pending.reject(Error('closed'));pending=null}
-  ready=false;busy=false;loading=false;clear();controls();
+  ready=false;busy=false;loading=false;live?.clear();clear();controls();
   if(pc){pc.onconnectionstatechange=null;pc.close();pc=null}
   if(ch){ch.onclose=null;ch.close();ch=null}
   $('badge').textContent='연결 전';$('badge').dataset.connected='no';
@@ -95,21 +97,29 @@ function install(scope,root){
      model=null;
      globalThis.TaxLensWeights=JSON.parse(new TextDecoder().decode(raw));
      guide??=globalThis.TaxLensCamera.create(select,controls,scope);
+     if(canScan)live??=globalThis.TaxLensLive.create(scope,sendLive,controls);
+     $('liveArea').hidden=!canScan;
      stopPoll();clearTimeout(timeout);ready=true;
      $('intro').hidden=true;$('photo').hidden=false;$('code').value='';
      $('badge').textContent='PC 연결됨';$('badge').dataset.connected='yes';
-     ch.send('ready');controls();status('연결됐어요. 촬영하거나 앨범에서 사진을 고르세요.');return;
+     ch.send('ready');controls();status(canScan?'연속 스캔 또는 사진을 선택하세요.':'연결됐어요. 라이브 스캔은 새 PC 작업대에서 연결하세요.');return;
     }
     if(typeof e.data!=='string'||e.data.length>2048)throw Error('header');
     const h=JSON.parse(e.data);
     if(!ready&&h.type==='guide'){
+     canScan=h.live===1;
      cuts.setLocator(h.locate===1?findPapers:null);
      model=peer.buffer(h,200000);return;
     }
-    if(!ready||!busy||!pending)throw Error('state');
+    if(ready&&canScan&&h.type==='read'){live.settle(h.id,h);return}
+    if(!ready||!pending||(!busy&&!pending.live))throw Error('state');
     clearTimeout(timeout);
     const ack=pending;pending=null;
     if(h.type==='error'){ack.reject(Error('reader'));return}
+    if(ack.live){
+     if(h.type!=='live'){ack.reject(Error('frame'));return}
+     ack.resolve(h);return;
+    }
     if(ack.finding){
      if(h.type!=='locations'||!Array.isArray(h.boxes)){ack.reject(Error('locations'));return}
      ack.resolve(h.boxes);return;
@@ -150,15 +160,19 @@ function install(scope,root){
  for(const name of ['camera','album'])$(name).onchange=e=>{
   const group=Array.from(e.target.files);e.target.value='';select(group[0],false,group);
  };
+ function sendLive(op,bytes,id){
+  if(!ready||busy||pending||!canScan||!ch)throw Error('closed');
+  return transmit(bytes,{type:'live',op,id},token,'');
+ }
  function transmit(bytes,tag,t,afterWrite){
   return new Promise((resolve,reject)=>{
    const finding=tag.type==='locate';
-   pending={resolve,reject,finding};
+   pending={resolve,reject,finding,live:tag.type==='live'};
    timeout=setTimeout(()=>{
     if(t===token&&pending)stop(finding?'탐지 응답이 없어요. PC 연결을 확인하세요.':'판독 결과를 받지 못했어요. PC 목록부터 확인해 주세요.');
-   },finding?60000:150000);
+   },finding||tag.type==='live'?60000:150000);
    peer.write(ch,bytes,tag).then(()=>{
-    if(t===token&&pending?.resolve===resolve)status(afterWrite);
+    if(afterWrite&&t===token&&pending?.resolve===resolve)status(afterWrite);
    }).catch(()=>{if(t===token)stop('전송이 끊겼어요. 이미 처리된 쪽은 PC에서 확인하세요.')});
   });
  }

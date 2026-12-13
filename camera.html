@@ -14,11 +14,14 @@
  </section>
  <section id="photo" hidden>
   <div class="between"><h2>영수증 찾기 · 판독</h2><button id="leave">연결 종료</button></div>
-  <p class="note">영수증을 조금씩 띄워 찍으세요. 사진 한 개를 열면 PC에서 먼저 영수증 위치를 찾을 수 있어요.</p>
+  <div id="liveArea" hidden>__LIVE_PANEL__</div>
+  <div id="photosOnly">
+  <p class="note">사진으로 보낼 때는 영수증을 조금씩 띄워 찍으세요. 사진 한 개를 열면 PC에서 먼저 위치를 찾을 수 있어요.</p>
   __GUIDE_PANEL__
   <label class="confirm"><input type="checkbox" id="attest"><span>보낼 영수증 모두 업무용 증빙과 공급자 요건을 확인했고 홈택스에 미반영됐습니다.</span></label>
   <button class="primary" id="sendPhoto" disabled>PC로 보내고 분류하기</button>
   <p class="note">모르면 체크하지 않고 보내세요. 세금계산서는 PC에서 별도로 검토해요.</p>
+  </div>
  </section>
  <div role="status" id="status" aria-live="polite"></div>
  <div id="past" hidden><h2>이번 전송</h2><ol id="history"></ol></div>
