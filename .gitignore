@@ -1,0 +1,15 @@
+# Only the browser connector and its documentation may be tracked.
+*
+!/.gitignore
+!/README.md
+!/requirements.txt
+!/streamlit_app.py
+!/signals.py
+!/peer.js
+!/camera.js
+!/camera.css
+!/camera.html
+!/guide_core.js
+!/guide_ui.js
+!/guide_panel.html
+!/guide.css

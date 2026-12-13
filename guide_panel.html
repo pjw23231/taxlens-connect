@@ -1,0 +1,22 @@
+<section id="guide" aria-label="촬영 상태">
+ <div class="guideMedia" id="guideMedia" hidden>
+  <video id="guideVideo" muted autoplay playsinline hidden></video>
+  <img id="preview" alt="선택한 증빙 사진" hidden>
+  <div id="guideBox" hidden aria-hidden="true"></div>
+ </div>
+ <div id="guideReport" data-state="idle" role="status" aria-live="polite" aria-atomic="true">
+  <span id="guideSignal" aria-hidden="true"></span>
+  <div><b id="guideLabel">촬영 상태 확인</b><div id="guideHint">한 장씩, 영수증 번호와 아래쪽 금액까지 담아 주세요.</div></div>
+ </div>
+ <div id="guideLens"><small id="guideMode"></small><small id="guideArea"></small></div>
+ <div class="guideActions" id="guideActions" hidden>
+  <button id="guideStart" type="button" class="primary">실시간 촬영 시작</button>
+  <button id="guideStop" type="button" hidden>카메라 닫기</button>
+  <button id="guideSnap" type="button" class="primary" hidden>이 화면 촬영</button>
+ </div>
+ <div class="mobile-actions" id="guideFiles">
+  <label class="filebtn">카메라로 촬영<input id="camera" type="file" accept="image/*" capture="environment"></label>
+  <label class="filebtn">앨범에서 선택<input id="album" type="file" accept="image/*"></label>
+ </div>
+ <p id="guideLimits" class="hint">촬영 안내는 영수증 기준이에요. 세금계산서는 표 전체와 네 모서리를 직접 확인해 주세요.</p>
+</section>

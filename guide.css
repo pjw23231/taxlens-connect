@@ -1,0 +1,21 @@
+#guide{--guide:#176397;--soft:#eaf3fa;margin-top:13px}
+#guide .guideMedia{display:grid;place-items:center;position:relative;margin:8px auto 12px;max-width:100%;width:fit-content;overflow:hidden;border-radius:9px;background:#102b41}
+#guide :is(video,#preview){display:block;width:auto;max-width:100%;height:auto;max-height:39vh;max-height:39dvh;margin:0;object-fit:contain}
+#guide #guideVideo{max-height:46vh;max-height:46dvh}
+#guideBox{position:absolute;border:2px solid #00ffc0;border-radius:5px;box-shadow:0 0 0 100vmax #071f3236,0 0 2px #123a4f;pointer-events:none}
+#guideReport{display:flex;align-items:baseline;gap:9px;background:var(--soft);color:var(--guide);padding:11px 14px;border-radius:11px;line-height:1.48}
+#guideReport[data-state=normal]{--guide:#00604d;--soft:#e2f6ec}
+#guideReport[data-state=tilt]{--guide:#865409;--soft:#fff4ce}
+#guideReport[data-state=bend]{--guide:#a44b11;--soft:#fff0de}
+#guideReport[data-state=blur],#guideReport[data-state=fail]{--guide:#aa2f2c;--soft:#fff0ef}
+#guideLabel{font-size:17px;letter-spacing:-.04em}
+#guideHint{font-size:14px;margin-top:2px}
+#guideSignal{display:block;background:var(--guide);border-radius:50%;min-width:11px;height:11px}
+#guideLens{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;margin:6px 0 10px;gap:4px}
+#guideLens small{color:#526879;font-size:12px;font-weight:500}
+#guide .guideActions{display:flex;gap:7px;margin:8px 0}
+#guide .guideActions button{flex:1}
+#guide button,#guide .filebtn{padding:11px 7px;font-size:15px}
+#guideLimits{margin:10px 0 0}
+#guide[data-active=yes] #guideFiles,#guide[data-active=yes] #guideLimits{display:none}
+@media (max-width:360px){#guide .filebtn,#guide button{font-size:14px}}

@@ -1,0 +1,25 @@
+<main id="mobile">
+ <div class="mast">
+  <div><strong>Tax<span>Lens</span></strong><small>영수증 촬영</small></div>
+  <span id="badge">연결 전</span>
+ </div>
+ <section id="intro">
+  <div class="stamp"><svg viewBox="0 0 96 72" fill="none" aria-hidden="true"><g stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="15" width="25" height="45" rx="5"/><path d="M15 54h5M61 21h24m-24 9h15m-10 15v9m-9 1h20"/><rect x="47" y="10" width="44" height="35" rx="4"/><path stroke="#00ad92" d="M23 33h31m-6-6 6 6-6 6"/></g></svg></div>
+  <h1>내 PC에 영수증 보내기</h1>
+  <p>PC의 TaxLens 작업대에서 <b>휴대폰 연결 → 인터넷으로 연결</b>을 누르세요. 휴대폰으로 QR을 읽거나 아래에 연결 코드를 입력하세요.</p>
+  <label for="code">일회용 연결 코드</label>
+  <input id="code" type="password" placeholder="영문과 숫자 20자리" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" maxlength="28">
+  <button class="primary" id="join">PC와 연결</button>
+  <p class="note">내 PC에서 표시한 코드만 사용하세요. 직접 연결이 안 되면 PC의 사진 가져오기를 이용할 수 있어요.</p>
+ </section>
+ <section id="photo" hidden>
+  <div class="between"><h2>증빙 한 장 촬영</h2><button id="leave">연결 종료</button></div>
+  __GUIDE_PANEL__
+  <label class="confirm"><input type="checkbox" id="attest"><span>업무용 증빙과 공급자 요건을 확인했고, 홈택스에 미반영된 영수증입니다.</span></label>
+  <button class="primary" id="sendPhoto" disabled>PC로 보내고 분류하기</button>
+  <p class="note">모르면 체크하지 않고 보내세요. 세금계산서는 PC에서 별도로 검토해요.</p>
+ </section>
+ <div role="status" id="status" aria-live="polite"></div>
+ <div id="past" hidden><h2>이번 전송</h2><ol id="history"></ol></div>
+ <footer><b>사진은 내 기기 사이에서만 이동해요.</b> 연결 정보는 Streamlit에서 교환하고, 네트워크 주소를 확인할 때 Google STUN을 이용해요. 전송 버튼을 눌러야 사진이 PC로 이동해요. 시연 중에는 공개 예시를 사용하세요.</footer>
+</main>
