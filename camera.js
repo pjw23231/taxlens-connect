@@ -76,7 +76,7 @@ function install(scope,root){
    const report=await guide.photo(url);
    if(t!==token)return;
    if(!report){clear();status('다른 JPG 또는 PNG 사진을 골라 주세요.',true);return}
-   file=f;cuts.load(group);status(group.length>1?'선택한 사진을 확인하고 전송하세요.':'사진 속 영수증이 두 장이면 배치를 선택하세요.');
+   file=f;cuts.load(group);status(group.length>1?'선택한 사진을 확인하고 전송하세요.':cuts.divided()?'사진 위의 번호와 실제 영수증 수가 맞는지 확인하세요.':'한 사진에 여러 장이면 ‘여러 장’을 눌러 주세요.');
   }finally{if(t===token){loading=false;controls()}}
  }
  const names={ready:'우선 입력',review:'확인 필요',skip:'임시 제외',retry:'재촬영',separate:'별도 확인',duplicate:'이미 받은 사진'};
@@ -170,7 +170,7 @@ function install(scope,root){
     const entry=document.createElement('li');entry.textContent=(++count)+'. '+line;
     $('history').prepend(entry);$('past').hidden=false;notes.push(line);
    }
-   if(cuts.finished()||(!cuts.divided()&&!cuts.many()&&notes[0].includes('재촬영')))clear();
+   if(cuts.finished())clear();
    else $('attest').checked=false;
    status(notes.join('  /  ')+' · PC 작업대에서 확인하세요.');
   }catch{
